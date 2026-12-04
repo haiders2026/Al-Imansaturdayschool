@@ -85,6 +85,9 @@ export const fmtMoney = (n) => {
 
 export const studentName = (s) => (s ? `${s.firstName || ""} ${s.lastName || ""}`.trim() : "Unknown student");
 export const className = (id) => state.classes.find((c) => c.id === id)?.name || "No class";
+// A student has a main class (classId) and may also be in extra classes.
+export const inClass = (s, classId) => s?.classId === classId || (s?.extraClassIds || []).includes(classId);
+export const classNames = (s) => [s?.classId, ...(s?.extraClassIds || [])].filter(Boolean).map(className).join(" + ");
 export const studentById = (id) => state.students.find((s) => s.id === id);
 export const parentPhone = (s) => s?.fatherPhone || s?.motherPhone || s?.guardianPhone || "";
 // Siblings share a family: matched by a parent's phone number, falling back to last name.

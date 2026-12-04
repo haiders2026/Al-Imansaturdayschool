@@ -1,4 +1,4 @@
-import { state, api, esc, fmtDate, studentName, className, classOptions, defaultClassId, rememberClass, emptyState, download, toCSV, parentPhone, parentName } from "../core.js";
+import { state, api, esc, fmtDate, studentName, className, classOptions, defaultClassId, rememberClass, emptyState, download, toCSV, parentPhone, parentName, inClass } from "../core.js";
 
 export async function render(page, [view = "attendance", classIdParam]) {
   const classId = classIdParam || defaultClassId();
@@ -16,7 +16,7 @@ export async function render(page, [view = "attendance", classIdParam]) {
   const out = page.querySelector("#out");
   const csv = page.querySelector("#csv");
   if (!state.classes.length) { out.innerHTML = emptyState("No classes yet."); return; }
-  const students = state.students.filter((s) => s.active !== false && (!sel || s.classId === sel))
+  const students = state.students.filter((s) => s.active !== false && (!sel || inClass(s, sel)))
     .sort((a, b) => className(a.classId).localeCompare(className(b.classId), undefined, { numeric: true }) || studentName(a).localeCompare(studentName(b)));
 
   if (view === "attendance") {

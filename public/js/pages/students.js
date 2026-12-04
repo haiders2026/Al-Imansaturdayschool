@@ -1,4 +1,4 @@
-import { state, api, esc, fmtDate, studentName, className, classOptions, isAdmin, toast, emptyState, modal, onSubmit, download, toCSV, waChat, parentPhone, parentName, loadCommon, waShare, makeSortable } from "../core.js";
+import { state, api, esc, fmtDate, studentName, className, classOptions, isAdmin, toast, emptyState, modal, onSubmit, download, toCSV, waChat, parentPhone, parentName, loadCommon, waShare, makeSortable, inClass, classNames } from "../core.js";
 
 const VIA = { manual: "Added", registration: "Online registration, added", import: "Imported from a spreadsheet", starter: "Loaded from the starter data", sibling: "Added as a sibling" };
 // Who created the record and when (admins only; older records only have a date).
@@ -31,7 +31,7 @@ export async function render(page) {
 
   const filtered = () => state.students
     .filter((s) => showInactive || s.active !== false)
-    .filter((s) => !cls || s.classId === cls)
+    .filter((s) => !cls || inClass(s, cls))
     .filter((s) => !code || (s.code || "C") === code)
     .filter((s) => !q || [studentName(s), s.fatherName, s.motherName, s.guardianName, s.fatherPhone, s.motherPhone, s.studentCode].join(" ").toLowerCase().includes(q.toLowerCase()))
     .sort((a, b) => className(a.classId).localeCompare(className(b.classId), undefined, { numeric: true }) || studentName(a).localeCompare(studentName(b)));
@@ -41,7 +41,7 @@ export async function render(page) {
     page.querySelector("#count").textContent = `${list.length} student${list.length === 1 ? "" : "s"}`;
     page.querySelector("#table").innerHTML = list.length ? `<div class="table-wrap"><table><thead><tr><th>Name</th>${isAdmin() ? "<th>Code</th>" : ""}<th>Class</th><th>Parent / guardian</th><th>Phone</th>${isAdmin() ? "<th>Added by</th>" : ""}<th></th></tr></thead><tbody>
       ${list.map((s) => `<tr class="clickable" data-id="${s.id}"><td><strong>${esc(studentName(s))}</strong> ${s.active === false ? `<span class="badge red">Withdrawn</span>` : ""}</td>${isAdmin() ? `<td><span class="badge ${s.code === "R" ? "blue" : ""}">${s.code === "R" ? "R" : "C"}</span></td>` : ""}
-        <td>${esc(className(s.classId))}</td><td>${esc([s.fatherName, s.motherName].filter(Boolean).join(" / ") || s.guardianName || "")}</td>
+        <td>${esc(classNames(s))}</td><td>${esc([s.fatherName, s.motherName].filter(Boolean).join(" / ") || s.guardianName || "")}</td>
         <td>${esc(parentPhone(s))}</td>${isAdmin() ? `<td class="small muted" data-sort="${esc(s.added?.by || "")}">${esc(addedText(s, { short: true }))}</td>` : ""}
         <td>${parentPhone(s) ? `<a class="btn sm wa" href="${waChat(parentPhone(s))}" target="_blank" rel="noopener" onclick="event.stopPropagation()">WhatsApp</a>` : ""}</td></tr>`).join("")}
     </tbody></table></div>` : emptyState(state.students.length ? "No students match." : "No students yet. Import your sheet from Settings & Import.");
@@ -92,10 +92,12 @@ export function studentForm(s = {}) {
     body: `<form>
       <fieldset><legend>Student</legend><div class="form-grid">
         ${f("firstName", "First name", "text", "required")}${f("lastName", "Last name")}
-        <div class="field"><label>Class / grade</label><select name="classId"><option value="">— none —</option>${classOptions(s.classId)}</select></div>
+        <div class="field"><label>Main class / grade</label><select name="classId"><option value="">— none —</option>${classOptions(s.classId)}</select></div>
         <div class="field"><label>Gender</label><select name="gender"><option value=""></option>${["Male", "Female"].map((g) => `<option ${s.gender === g ? "selected" : ""}>${g}</option>`).join("")}</select></div>
         ${f("dob", "Date of birth", "date")}${f("studentCode", "Student ID (optional)")}${f("enrolledOn", "Enrolled on", "date")}
-      </div></fieldset>
+      </div>
+      <div class="field"><label>Also in these classes (optional — fees follow the main class)</label>
+        <div class="check-grid">${state.classes.map((c) => `<label class="check"><input type="checkbox" data-extra="${c.id}" ${(s.extraClassIds || []).includes(c.id) ? "checked" : ""}> ${esc(c.name)}</label>`).join("")}</div></div></fieldset>
       <fieldset><legend>Parents / guardian</legend><div class="form-grid">
         ${f("fatherName", "Father's name")}${f("fatherPhone", "Father's phone (WhatsApp)", "tel")}${f("fatherEmail", "Father's email", "email")}
         ${f("motherName", "Mother's name")}${f("motherPhone", "Mother's phone (WhatsApp)", "tel")}${f("motherEmail", "Mother's email", "email")}
@@ -114,7 +116,8 @@ export function studentForm(s = {}) {
       <div class="modal-foot"><button type="button" class="btn secondary" data-close>Cancel</button><button class="btn" type="submit">Save</button></div></form>`,
   });
   onSubmit(el.querySelector("form"), async (v) => {
-    const saved = await api("POST", "/students", { ...v, id: s.id, fee: v.fee === "" ? null : v.fee });
+    const extraClassIds = [...el.querySelectorAll("[data-extra]:checked")].map((x) => x.dataset.extra).filter((id) => id !== v.classId);
+    const saved = await api("POST", "/students", { ...v, id: s.id, fee: v.fee === "" ? null : v.fee, extraClassIds });
     await loadCommon();
     toast("Saved");
     close();

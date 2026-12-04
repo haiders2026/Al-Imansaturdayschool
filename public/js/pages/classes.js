@@ -1,4 +1,4 @@
-import { state, api, esc, fmtMoney, isAdmin, isParent, isStaff, toast, emptyState, modal, onSubmit, confirmBox, waChat, waShare, parentPhone, parentName, loadCommon } from "../core.js";
+import { state, api, esc, fmtMoney, isAdmin, isParent, isStaff, toast, emptyState, modal, onSubmit, confirmBox, waChat, waShare, parentPhone, parentName, loadCommon, inClass } from "../core.js";
 
 export async function render(page) {
   const teachers = isStaff() ? await api("GET", "/teachers") : [];
@@ -57,7 +57,7 @@ function linkForm(c) {
 }
 
 function invite(c) {
-  const kids = state.students.filter((s) => s.classId === c.id && s.active !== false);
+  const kids = state.students.filter((s) => inClass(s, c.id) && s.active !== false);
   const families = [];
   kids.forEach((s) => {
     [[s.fatherName, s.fatherPhone], [s.motherName, s.motherPhone], [s.guardianName, s.guardianPhone]].forEach(([name, phone]) => {

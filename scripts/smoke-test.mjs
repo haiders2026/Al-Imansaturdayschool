@@ -349,6 +349,26 @@ const me = await call("GET", "/auth/me");
 await call("POST", "/users", { id: me.user.id, name: me.user.name, username: me.user.username, role: "teacher", active: false, modules: [] });
 ok((await call("GET", "/auth/me")).user.access.includes("users"), "an admin can't lock themselves out");
 
+// Extra classes: a student from another class also joins the teacher's class (e.g. a Quran group).
+{
+  token = adminToken;
+  const extraCls = await call("POST", "/classes", { name: "Quran Hifz" });
+  const outsider = students.find((s) => s.classId !== cls.id && s.active !== false);
+  const saved = await call("POST", "/students", { ...outsider, extraClassIds: [extraCls.id, outsider.classId, "nope"] });
+  ok(saved.extraClassIds.length === 1 && saved.extraClassIds[0] === extraCls.id && saved.classId === outsider.classId, "a student can be added to an extra class (main class and unknown classes ignored)");
+  ok((await call("GET", "/classes")).find((c) => c.id === extraCls.id).studentCount === 1, "the extra class counts the student");
+  await call("POST", "/classes", { ...extraCls, teacherIds: [t.user.id] });
+  token = (await call("POST", "/auth/login", { username: "tt", password: "teacherpass" })).token;
+  ok((await call("GET", "/students")).some((s) => s.id === outsider.id), "the extra class's teacher sees the student");
+  await call("PUT", "/attendance", { classId: extraCls.id, date: "2026-11-14", records: { [outsider.id]: "P" } });
+  const quiz = await call("POST", "/tests", { classId: extraCls.id, title: "Hifz check", maxScore: 10, date: "2026-11-14" });
+  await call("PUT", `/tests/${quiz.id}/scores`, { scores: { [outsider.id]: { score: 9 } } });
+  token = adminToken;
+  ok((await call("GET", `/students/${outsider.id}/profile`)).grades.some((g) => g.test.id === quiz.id), "grades from the extra class show on the student's profile");
+  await call("DELETE", `/classes/${extraCls.id}`);
+  ok(!(await call("GET", "/students")).find((s) => s.id === outsider.id).extraClassIds.length, "deleting an extra class just removes it from the student");
+}
+
 token = adminToken;
 const backup = await call("GET", "/backup");
 ok(backup.students.length === students.length + 2 && backup.attendance.length > 0 && backup.events.length && backup.registrations.length === 2 && backup.documents.length >= 4, "backup includes data, calendar and registrations");
