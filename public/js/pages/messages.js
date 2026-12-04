@@ -1,6 +1,6 @@
 // Messages to parents and staff. Each message is saved so parents can read it in the app, and the
 // sender gets a WhatsApp button per family (WhatsApp doesn't allow sending to many people at once).
-import { state, api, esc, fmtDate, isAdmin, isParent, isTeacher, can, studentName, className, familyKey, parentName, parentPhone, appInviteLine, toast, emptyState, modal, onSubmit, confirmBox, waChat, waShare } from "../core.js";
+import { state, api, esc, fmtDate, isAdmin, isParent, isTeacher, can, studentName, className, familyKey, parentName, parentPhone, appInviteLine, toast, emptyState, modal, onSubmit, confirmBox, waChat, waShare, inClass } from "../core.js";
 
 export const TYPES = {
   general: "General", announcement: "Announcement", reminder: "Reminder", homework: "Homework", test: "Upcoming test",
@@ -161,7 +161,7 @@ async function compose(prefill = {}) {
     const active = students.map((s) => s.id);
     let studentIds = [], userIds = [];
     if (v.mode === "all") studentIds = active;
-    if (v.mode === "grades") { const g = checked("grade"); studentIds = students.filter((s) => g.includes(s.classId)).map((s) => s.id); }
+    if (v.mode === "grades") { const g = checked("grade"); studentIds = students.filter((s) => g.some((id) => inClass(s, id))).map((s) => s.id); }
     if (v.mode === "families") studentIds = checked("student");
     if (v.mode === "staff") userIds = staff.map((u) => u.id);
     if (v.mode === "people") userIds = checked("user");
@@ -188,7 +188,7 @@ async function sendPanel(m, staff) {
   const people = staff.filter((u) => (m.userIds || []).includes(u.id));
   const textFor = (who) => fill(m.body, who) + signOff(m);
   const groupText = fill(m.body, { parent: "", child: "your child" }) + signOff(m);
-  const classes = state.classes.filter((c) => fams.some((f) => f.kids.some((k) => k.classId === c.id)));
+  const classes = state.classes.filter((c) => fams.some((f) => f.kids.some((k) => inClass(k, c.id))));
   const rows = [
     ...fams.map((f) => ({ name: f.parent, sub: f.kids.map(studentName).join(", "), phone: f.phone, text: textFor({ parent: f.parent.split(" ")[0], child: childNames(f.kids), cls: className(f.kids[0].classId) }) })),
     ...people.map((u) => ({ name: u.name, sub: "Staff", phone: u.phone, text: textFor({ parent: u.name.split(" ")[0], child: "" }) })),

@@ -1,4 +1,4 @@
-import { state, api, esc, fmtDate, studentName, studentById, className, classOptions, emptyState, modal, download, toCSV } from "../core.js";
+import { state, api, esc, fmtDate, studentName, studentById, className, classOptions, emptyState, modal, download, toCSV, inClass } from "../core.js";
 import { noteForm } from "./student.js";
 
 export async function render(page) {
@@ -17,7 +17,7 @@ export async function render(page) {
 
   const filtered = () => notes.filter((n) => {
     const s = studentById(n.studentId);
-    return s && (!cls || s.classId === cls) && (!cat || (n.category || "General") === cat) && (!followUp || n.followUp);
+    return s && (!cls || inClass(s, cls)) && (!cat || (n.category || "General") === cat) && (!followUp || n.followUp);
   });
   const draw = () => {
     const l = filtered();

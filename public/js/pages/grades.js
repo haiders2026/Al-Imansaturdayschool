@@ -1,4 +1,4 @@
-import { state, api, esc, fmtDate, today, studentName, classOptions, defaultClassId, rememberClass, toast, emptyState, modal, onSubmit, confirmBox, letterGrade, download, toCSV, className } from "../core.js";
+import { state, api, esc, fmtDate, today, studentName, classOptions, defaultClassId, rememberClass, toast, emptyState, modal, onSubmit, confirmBox, letterGrade, download, toCSV, className, inClass } from "../core.js";
 
 const pct = (score, max) => (score === "" || score === undefined || score === null ? null : Math.round((Number(score) / Number(max)) * 100));
 
@@ -9,7 +9,7 @@ export async function render(page, [classIdParam, testId]) {
   if (testId) return renderTest(page, classId, testId);
 
   const { tests, scores } = await api("GET", `/grades/class/${classId}`);
-  const students = state.students.filter((s) => s.classId === classId && s.active !== false).sort((a, b) => studentName(a).localeCompare(studentName(b)));
+  const students = state.students.filter((s) => inClass(s, classId) && s.active !== false).sort((a, b) => studentName(a).localeCompare(studentName(b)));
   const avgFor = (sid) => {
     const p = tests.map((t) => pct(scores[t.id]?.[sid]?.score, t.maxScore)).filter((x) => x !== null);
     return p.length ? Math.round(p.reduce((a, b) => a + b, 0) / p.length) : null;
@@ -69,7 +69,7 @@ function testForm(classId, test = {}) {
 
 async function renderTest(page, classId, testId) {
   const { test, scores } = await api("GET", `/tests/${testId}/scores`);
-  const students = state.students.filter((s) => s.classId === test.classId && s.active !== false).sort((a, b) => studentName(a).localeCompare(studentName(b)));
+  const students = state.students.filter((s) => inClass(s, test.classId) && s.active !== false).sort((a, b) => studentName(a).localeCompare(studentName(b)));
   const passMark = Number(state.settings.passMark) || 60;
 
   page.innerHTML = `

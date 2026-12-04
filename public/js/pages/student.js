@@ -1,4 +1,4 @@
-import { state, api, esc, fmtDate, fmtMoney, today, studentName, isAdmin, isStaff, isParent, toast, emptyState, modal, onSubmit, confirmBox, waChat, letterGrade, STATUS_LABEL } from "../core.js";
+import { state, api, esc, fmtDate, fmtMoney, today, studentName, className, isAdmin, isStaff, isParent, toast, emptyState, modal, onSubmit, confirmBox, waChat, letterGrade, STATUS_LABEL } from "../core.js";
 import { studentForm, addedText } from "./students.js";
 import { paymentForm, showReceipt } from "./payments.js";
 
@@ -15,7 +15,7 @@ export async function render(page, [id, tabParam]) {
     ${isStaff() ? `<p class="no-print"><a href="#/students">← All students</a></p>` : ""}
     <div class="print-only"><h2>${esc(state.settings.schoolName)} — Student report · ${esc(state.settings.academicYear || "")}</h2></div>
     <div class="page-head"><div><h1>${esc(studentName(s))}</h1>
-      <div class="btn-row"><span class="badge green">${esc(p.class?.name || "No class")}</span>${s.active === false ? `<span class="badge red">Withdrawn</span>` : ""}
+      <div class="btn-row"><span class="badge green">${esc(p.class?.name || "No class")}</span>${(s.extraClassIds || []).map((id) => `<span class="badge blue">${esc(className(id))}</span>`).join("")}${s.active === false ? `<span class="badge red">Withdrawn</span>` : ""}
       ${s.allergies ? `<span class="badge red">Allergy: ${esc(s.allergies)}</span>` : ""}</div>
       ${isAdmin() && addedText(s) ? `<div class="small muted no-print" style="margin-top:6px">${esc(addedText(s))}</div>` : ""}</div>
       <div class="btn-row no-print">${isAdmin() ? `<button class="btn secondary" id="edit">Edit</button>` : ""}<button class="btn secondary" id="report">Report card</button></div></div>

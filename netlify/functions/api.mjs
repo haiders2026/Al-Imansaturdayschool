@@ -46,8 +46,11 @@ const STUDENT_FIELDS = [
   "firstName", "lastName", "classId", "gender", "dob", "studentCode", "active", "enrolledOn",
   "fatherName", "fatherPhone", "fatherEmail", "motherName", "motherPhone", "motherEmail",
   "guardianName", "guardianPhone", "address", "emergencyContact", "emergencyPhone",
-  "medical", "allergies", "photoConsent", "pickupAuthorized", "adminNote", "fee", "books", "code",
+  "medical", "allergies", "photoConsent", "pickupAuthorized", "adminNote", "fee", "books", "code", "extraClassIds",
 ];
+// A student has one main class (classId, which sets the fee) and can also join extra classes.
+const classIdsOf = (s) => [s.classId, ...(s.extraClassIds || [])].filter(Boolean);
+const inClass = (s, classId) => classIdsOf(s).includes(classId);
 // "code" is the school's private R/C code (no code means C); only admins see it.
 const FEE_FIELDS = ["fee", "adminNote", "code", "books", "added"];
 // Who created a student record, and how. Set once, never from the request body; admins only.
@@ -116,7 +119,7 @@ async function visibleStudents(user) {
   if (user.role === "admin") return students;
   if (isTeaching(user)) {
     const ids = await teacherClassIds(user);
-    return students.filter((s) => ids.includes(s.classId)).map((s) => stripFields(s, FEE_FIELDS));
+    return students.filter((s) => classIdsOf(s).some((id) => ids.includes(id))).map((s) => stripFields(s, FEE_FIELDS));
   }
   const mine = user.studentIds || [];
   return students.filter((s) => mine.includes(s.id)).map((s) => stripFields(s, ["adminNote", "code", "added"]));
@@ -141,7 +144,7 @@ async function assertClassAccess(user, classId, { write = false } = {}) {
   if (isTeaching(user) && staffOf(cls).includes(user.id)) return cls;
   if (!write && user.role === "parent") {
     const kids = (await all("students")).filter((s) => (user.studentIds || []).includes(s.id));
-    if (kids.some((k) => k.classId === classId)) return cls;
+    if (kids.some((k) => inClass(k, classId))) return cls;
   }
   fail(403, "You don't have access to this class.");
 }
@@ -414,11 +417,11 @@ route("GET", "/classes", async ({ user }) => visibleClasses(user));
 async function visibleClasses(user) {
   const classes = (await all("classes")).sort((a, b) => (a.order ?? 99) - (b.order ?? 99) || a.name.localeCompare(b.name));
   const students = await all("students");
-  const count = (id) => students.filter((s) => s.classId === id && s.active !== false).length;
+  const count = (id) => students.filter((s) => inClass(s, id) && s.active !== false).length;
   let visible = classes;
   if (isTeaching(user)) visible = classes.filter((c) => staffOf(c).includes(user.id));
   if (user.role === "parent") {
-    const kidClasses = students.filter((s) => (user.studentIds || []).includes(s.id)).map((s) => s.classId);
+    const kidClasses = students.filter((s) => (user.studentIds || []).includes(s.id)).flatMap(classIdsOf);
     visible = classes.filter((c) => kidClasses.includes(c.id));
   }
   return visible.map((c) => ({ ...(user.role === "admin" ? c : stripFields(c, ["fee"])), studentCount: count(c.id) }));
@@ -436,7 +439,11 @@ route("PUT", "/classes/:id/whatsapp", async ({ user, params, body }) => {
 });
 route("DELETE", "/classes/:id", async ({ user, params }) => {
   requireRole(user, "admin");
-  if ((await all("students")).some((s) => s.classId === params.id)) fail(400, "Move the students out of this class before deleting it.");
+  const students = await all("students");
+  if (students.some((s) => s.classId === params.id)) fail(400, "Move the students out of this class before deleting it.");
+  // Students who only had it as an extra class just lose it.
+  const extra = students.filter((s) => (s.extraClassIds || []).includes(params.id));
+  if (extra.length) { extra.forEach((s) => { s.extraClassIds = s.extraClassIds.filter((id) => id !== params.id); }); await saveAll("students", students); }
   await remove("classes", params.id);
   return { ok: true };
 });
@@ -447,6 +454,10 @@ route("POST", "/students", async ({ user, body }) => {
   requireRole(user, "admin");
   if (!body.firstName) fail(400, "First name is required.");
   const record = { ...cleanFeeFields(pick(body, ["id", ...STUDENT_FIELDS])), active: body.active !== false };
+  if (record.extraClassIds !== undefined) {
+    const ids = (await all("classes")).map((c) => c.id);
+    record.extraClassIds = [...new Set((Array.isArray(record.extraClassIds) ? record.extraClassIds : [record.extraClassIds]).filter((id) => ids.includes(id) && id !== record.classId))];
+  }
   if (!body.id || !(await findById("students", body.id))) record.added = addedInfo(user, "manual");
   return upsert("students", record);
 });
@@ -517,7 +528,7 @@ route("GET", "/students/:id/profile", async ({ user, params }) => {
   const cls = classes.find((c) => c.id === student.classId) || null;
   const attendance = attendanceSummary(records.filter(Boolean), student.id);
   const grades = [];
-  for (const t of tests.filter((t) => t.classId === student.classId)) {
+  for (const t of tests.filter((t) => inClass(student, t.classId))) {
     const sc = (await testScores(t.id))[student.id];
     if (sc && sc.score !== "" && sc.score !== null && sc.score !== undefined) grades.push({ test: t, score: Number(sc.score), comment: sc.comment || "", percent: Math.round((Number(sc.score) / Number(t.maxScore || 100)) * 100) });
   }

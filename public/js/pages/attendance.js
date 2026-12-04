@@ -1,11 +1,11 @@
-import { state, api, esc, fmtDate, lastSaturday, studentName, classOptions, defaultClassId, rememberClass, toast, emptyState, waChat, parentPhone, parentName, STATUS_LABEL } from "../core.js";
+import { state, api, esc, fmtDate, lastSaturday, studentName, classOptions, defaultClassId, rememberClass, toast, emptyState, waChat, parentPhone, parentName, STATUS_LABEL, inClass } from "../core.js";
 
 export async function render(page, [classIdParam, dateParam]) {
   if (!state.classes.length) { page.innerHTML = `<h1>Attendance</h1><div class="card">${emptyState("No classes available yet.")}</div>`; return; }
   const classId = classIdParam || defaultClassId();
   const date = dateParam || lastSaturday();
   rememberClass(classId);
-  const students = state.students.filter((s) => s.classId === classId && s.active !== false).sort((a, b) => studentName(a).localeCompare(studentName(b)));
+  const students = state.students.filter((s) => inClass(s, classId) && s.active !== false).sort((a, b) => studentName(a).localeCompare(studentName(b)));
   const [saved, staff] = await Promise.all([api("GET", `/attendance?classId=${classId}&date=${date}`), api("GET", "/teachers")]);
   const cls = state.classes.find((c) => c.id === classId) || {};
   const names = (ids) => (ids || []).map((id) => staff.find((t) => t.id === id)?.name).filter(Boolean).join(", ");
