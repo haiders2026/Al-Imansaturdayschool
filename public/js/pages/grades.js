@@ -1,4 +1,5 @@
 import { state, api, esc, fmtDate, today, studentName, classOptions, defaultClassId, rememberClass, toast, emptyState, modal, onSubmit, confirmBox, letterGrade, download, toCSV, className, inClass } from "../core.js";
+import { exportBar, wireExport, tableRows } from "../export.js";
 
 const pct = (score, max) => (score === "" || score === undefined || score === null ? null : Math.round((Number(score) / Number(max)) * 100));
 
@@ -22,7 +23,7 @@ export async function render(page, [classIdParam, testId]) {
 
   page.innerHTML = `
     <div class="page-head"><div><h1>Tests & Grades</h1><div class="muted">Create a test, then enter each student's score.</div></div>
-      <div class="btn-row"><button class="btn secondary" id="export">Export CSV</button><button class="btn" id="new">+ New test</button></div></div>
+      <div class="btn-row">${exportBar()}<button class="btn" id="new">+ New test</button></div></div>
     <div class="card">
       <div class="toolbar"><div class="field"><label>Class</label><select id="cls">${classOptions(classId)}</select></div></div>
       ${tests.length ? `<h3>Tests</h3><div class="table-wrap"><table><thead><tr><th>Test</th><th>Subject</th><th>Date</th><th class="num">Out of</th><th class="num">Entered</th><th class="num">Class avg</th><th></th></tr></thead><tbody>
@@ -40,11 +41,12 @@ export async function render(page, [classIdParam, testId]) {
   page.querySelector("#cls").onchange = (e) => { location.hash = `#/grades/${e.target.value}`; };
   page.querySelectorAll("[data-test]").forEach((r) => r.onclick = () => { location.hash = `#/grades/${classId}/${r.dataset.test}`; });
   page.querySelector("#new").onclick = () => testForm(classId);
-  page.querySelector("#export").onclick = () => {
-    const rows = [["Student", ...tests.map((t) => `${t.title} (/${t.maxScore})`), "Average %", "Grade"]];
-    students.forEach((s) => { const avg = avgFor(s.id); rows.push([studentName(s), ...tests.map((t) => scores[t.id]?.[s.id]?.score ?? ""), avg ?? "", avg === null ? "" : letterGrade(avg)]); });
-    download(`grades-${className(classId)}.csv`, toCSV(rows));
-  };
+  wireExport(page, {
+    title: `Grades — ${className(classId)}`,
+    rows: () => [["Student", ...tests.map((t) => `${t.title} (/${t.maxScore})`), "Average %", "Grade"],
+      ...students.map((s) => { const avg = avgFor(s.id); return [studentName(s), ...tests.map((t) => scores[t.id]?.[s.id]?.score ?? ""), avg ?? "", avg === null ? "" : letterGrade(avg)]; })],
+    shareRows: () => [["Student", "Average", "Grade"], ...students.map((s) => { const avg = avgFor(s.id); return [studentName(s), avg === null ? "" : `${avg}%`, avg === null ? "" : letterGrade(avg)]; })],
+  });
 }
 
 function testForm(classId, test = {}) {
