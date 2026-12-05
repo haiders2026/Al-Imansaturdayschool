@@ -1,5 +1,7 @@
 import { state, api, esc, fmtDate, fmtMoney, today, studentName, className, studentById, classOptions, toast, emptyState, modal, onSubmit, confirmBox, download, toCSV, waChat, parentPhone, parentName, familyKey } from "../core.js";
+import { exportBar, wireExport, tableRows } from "../export.js";
 
+let exp; // export toolbar settings for the tab on screen
 const METHODS = ["Cash", "Card", "Bank transfer", "Zelle", "Cheque", "Online", "Other"];
 
 export async function render(page, [view = "families"]) {
@@ -9,7 +11,7 @@ export async function render(page, [view = "families"]) {
 
   page.innerHTML = `
     <div class="page-head"><div><h1>Payments</h1><div class="muted">Yearly fee = ${fmtMoney(state.settings.defaultFee)} + ${fmtMoney(state.settings.bookFee)} per book. Change books per student under “By student”, and the amounts in Settings.</div></div>
-      <div class="btn-row"><button class="btn secondary" id="export">Export CSV</button><button class="btn" id="pay">+ Record payment</button></div></div>
+      <div class="btn-row">${exportBar()}<button class="btn" id="pay">+ Record payment</button></div></div>
     <div class="stats">
       <div class="stat"><div class="label">Expected</div><div class="value">${fmtMoney(t.fee)}</div></div>
       <div class="stat"><div class="label">Collected</div><div class="value">${fmtMoney(t.paid)}</div><div class="sub">${t.fee ? Math.round((t.paid / t.fee) * 100) : 0}% of expected</div></div>
@@ -24,6 +26,8 @@ export async function render(page, [view = "families"]) {
     b.onclick = () => { location.hash = `#/payments/${b.dataset.view}`; };
   });
   page.querySelector("#pay").onclick = () => paymentForm();
+  const titles = { families: "Fees by family", balances: "Fees by student", history: "Payment history", report: "Parents who paid" };
+  exp = wireExport(page, { title: titles[view] || "Payments", rows: () => tableRows(page.querySelector("#body table")) });
   const body = page.querySelector("#body");
   if (view === "history") drawHistory(body, payments, page);
   else if (view === "report") drawPaidReport(body, payments, page);
@@ -72,10 +76,11 @@ function drawBalances(body, rows, page) {
   body.querySelector("#q").oninput = (e) => { q = e.target.value; draw(); };
   body.querySelector("#cls").onchange = (e) => { cls = e.target.value; draw(); };
   body.querySelector("#f").onchange = (e) => { filter = e.target.value; draw(); };
-  page.querySelector("#export").onclick = () => download("fee-balances.csv", toCSV([
+  exp.filename = "fee-balances";
+  exp.rows = () => [
     ["Student", "Class", "Parent", "Phone", "Fee", "Paid", "Balance"],
     ...rows.map((r) => ({ ...r, s: studentById(r.studentId) })).filter((r) => r.s).map((r) => [studentName(r.s), className(r.s.classId), parentName(r.s), parentPhone(r.s), r.fee, r.paid, r.balance]),
-  ]));
+  ];
 }
 
 // Families often pay for all their children at once, so balances are clearest per family.
@@ -112,9 +117,10 @@ function drawFamilies(body, rows, page) {
   draw();
   body.querySelector("#q").oninput = (e) => { q = e.target.value; draw(); };
   body.querySelector("#f").onchange = (e) => { filter = e.target.value; draw(); };
-  page.querySelector("#export").onclick = () => download("family-balances.csv", toCSV([
+  exp.filename = "family-balances";
+  exp.rows = () => [
     ["Family", "Phone", "Children", "Fees", "Paid", "Balance"], ...list.map((f) => [f.name, f.phone, f.kids.map(studentName).join("; "), f.fee, f.paid, f.balance]),
-  ]));
+  ];
 }
 
 // Printable list of every family that has paid: parents, children, each payment and the total.
@@ -123,7 +129,7 @@ function drawPaidReport(body, payments, page) {
   body.innerHTML = `<div class="toolbar no-print">
       <div class="field"><label>From</label><input type="date" id="from"></div>
       <div class="field"><label>To</label><input type="date" id="to"></div>
-      <button class="btn secondary" id="print">Print</button></div>
+</div>
     <div class="print-only"><h2>${esc(state.settings.schoolName)} — Payments received by parent</h2></div>
     <div id="t"></div>`;
   const families = () => {
@@ -157,12 +163,12 @@ function drawPaidReport(body, payments, page) {
   draw();
   body.querySelector("#from").onchange = (e) => { from = e.target.value; draw(); };
   body.querySelector("#to").onchange = (e) => { to = e.target.value; draw(); };
-  body.querySelector("#print").onclick = () => print();
-  page.querySelector("#export").onclick = () => download("payments-by-parent.csv", toCSV([
+  exp.filename = "payments-by-parent";
+  exp.rows = () => [
     ["Father", "Mother", "Guardian", "Phone", "Children", "Classes", "Number of payments", "Payment dates and amounts", "Total paid"],
     ...families().map((f) => [f.father, f.mother, f.guardian, f.phone, f.kids.map(studentName).join("; "), f.kids.map((k) => className(k.classId)).join("; "), f.payments.length,
       f.payments.map((p) => `${p.date} ${p.amount}`).join("; "), f.total]),
-  ]));
+  ];
 }
 
 function drawHistory(body, payments, page) {
@@ -180,10 +186,11 @@ function drawHistory(body, payments, page) {
     toast("Payment deleted");
     window.refreshPage();
   });
-  page.querySelector("#export").onclick = () => download("payments.csv", toCSV([
+  exp.filename = "payments";
+  exp.rows = () => [
     ["Date", "Receipt", "Student", "Class", "Amount", "Method", "Reference", "Note", "Recorded by"],
     ...payments.map((p) => { const s = studentById(p.studentId); return [p.date, p.receiptNo, studentName(s), className(s?.classId), p.amount, p.method, p.reference, p.note, p.recordedBy]; }),
-  ]));
+  ];
 }
 
 export function paymentForm(studentId = "", p = {}) {

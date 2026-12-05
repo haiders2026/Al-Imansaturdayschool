@@ -1,4 +1,5 @@
 import { state, api, esc, fmtDate, studentName, className, classOptions, isAdmin, toast, emptyState, modal, onSubmit, download, toCSV, waChat, parentPhone, parentName, loadCommon, waShare, makeSortable, inClass, classNames } from "../core.js";
+import { exportBar, wireExport, tableRows } from "../export.js";
 
 const VIA = { manual: "Added", registration: "Online registration, added", import: "Imported from a spreadsheet", starter: "Loaded from the starter data", sibling: "Added as a sibling" };
 // Who created the record and when (admins only; older records only have a date).
@@ -18,7 +19,7 @@ export async function render(page) {
 
   page.innerHTML = `
     <div class="page-head"><div><h1>Students</h1><div class="muted" id="count"></div></div>
-      <div class="btn-row"><button class="btn secondary" id="msg">Message parents</button><button class="btn secondary" id="export">Export CSV</button>${isAdmin() ? `<button class="btn" id="add">+ Add student</button>` : ""}</div></div>
+      <div class="btn-row"><button class="btn secondary" id="msg">Message parents</button>${exportBar()}${isAdmin() ? `<button class="btn" id="add">+ Add student</button>` : ""}</div></div>
     <div class="card">
       <div class="toolbar">
         <div class="field" style="flex:1"><label>Search</label><input id="q" placeholder="Name, parent, phone…" value="${esc(q)}"></div>
@@ -55,10 +56,13 @@ export async function render(page) {
   page.querySelector("#code")?.addEventListener("change", (e) => { code = e.target.value; draw(); });
   page.querySelector("#inactive")?.addEventListener("change", (e) => { showInactive = e.target.checked; draw(); });
   page.querySelector("#add")?.addEventListener("click", () => studentForm());
-  page.querySelector("#export").onclick = () => {
-    const cols = ["firstName", "lastName", "classId", "gender", "dob", "fatherName", "fatherPhone", "fatherEmail", "motherName", "motherPhone", "motherEmail", "guardianName", "guardianPhone", "address", "emergencyContact", "emergencyPhone", "medical", "allergies", ...(isAdmin() ? ["code", "books"] : [])];
-    download("students.csv", toCSV([cols.map((c) => (c === "classId" ? "class" : c)), ...filtered().map((s) => cols.map((c) => (c === "classId" ? className(s.classId) : s[c])))]));
-  };
+  const cols = [["firstName", "First name"], ["lastName", "Last name"], ["classId", "Class"], ["gender", "Gender"], ["dob", "Date of birth"], ["fatherName", "Father"], ["fatherPhone", "Father's phone"], ["fatherEmail", "Father's email"], ["motherName", "Mother"], ["motherPhone", "Mother's phone"], ["motherEmail", "Mother's email"], ["guardianName", "Guardian"], ["guardianPhone", "Guardian's phone"], ["address", "Address"], ["emergencyContact", "Emergency contact"], ["emergencyPhone", "Emergency phone"], ["medical", "Medical"], ["allergies", "Allergies"], ...(isAdmin() ? [["code", "Code"], ["books", "Books"]] : [])];
+  wireExport(page, {
+    title: () => `Students${cls ? ` — ${className(cls)}` : ""}`,
+    rows: () => [cols.map(([, l]) => l), ...filtered().map((s) => cols.map(([c]) => (c === "classId" ? classNames(s) : s[c])))],
+    // WhatsApp messages leave the app, so the private status code is never included in them.
+    shareRows: () => { const t = tableRows(page.querySelector("#table table")); const i = (t[0] || []).indexOf("Code"); return i < 0 ? t : t.map((r) => r.filter((_, j) => j !== i)); },
+  });
   page.querySelector("#msg").onclick = () => messageParents(filtered());
 }
 

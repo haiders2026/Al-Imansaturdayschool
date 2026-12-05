@@ -173,7 +173,14 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
   .modal-backdrop { position: static; background: none; padding: 0; }
   .modal { box-shadow: none; max-height: none; width: 100%; padding: 0; }
   body.printing-modal #app { display: none; }
+  /* Printouts and saved PDFs show the table only: no buttons, filters or search boxes. */
+  .page-head .btn-row, .toolbar, td .btn, td .btn-row, .export-bar { display: none !important; }
+  .table-wrap { overflow: visible !important; }
+  table { width: 100%; }
+  tr { break-inside: avoid; }
+  thead { display: table-header-group; }
 }
+.export-bar { margin: 0 0 10px; flex-wrap: wrap; }
 
 /* Registration form */
 .reg-page { min-height: 100vh; padding: 28px 16px 48px; }
@@ -227,3 +234,4 @@ th.sortable::after { content: " ↕"; opacity: .35; font-size: .85em; }
 th[aria-sort=ascending]::after { content: " ▲"; opacity: .8; }
 th[aria-sort=descending]::after { content: " ▼"; opacity: .8; }
 @media print { th.sortable::after { content: ""; } }
+.page-head .export-bar { margin: 0; }

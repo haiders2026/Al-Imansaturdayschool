@@ -1,4 +1,5 @@
 import { state, api, esc, appInviteLine, studentName, className, toast, emptyState, modal, onSubmit, confirmBox, waChat, download, toCSV, makeSortable } from "../core.js";
+import { exportBar, wireExport, tableRows } from "../export.js";
 
 const ROLE_LABEL = { admin: "Admin / office", teacher: "Teacher", assistant: "Assistant teacher", parent: "Parent" };
 
@@ -26,6 +27,7 @@ export async function render(page, [tab = "staff"]) {
   page.innerHTML = `
     <div class="page-head"><div><h1>Staff & logins</h1><div class="muted">Teachers see only their own classes. Parents see only their own children.</div></div>
       <div class="btn-row">${tab === "parents" ? `<button class="btn secondary" id="gen">Create logins for all families</button>` : ""}<button class="btn" id="add">+ Add ${tab === "parents" ? "parent" : "staff"} login</button></div></div>
+    ${exportBar()}
     <div class="tabs"><button data-t="staff" class="${tab === "staff" ? "active" : ""}">Admins, teachers & assistants</button><button data-t="parents" class="${tab === "parents" ? "active" : ""}">Parents (${users.filter((u) => u.role === "parent").length})</button></div>
     <div class="card">${list.length ? `<div class="table-wrap"><table><thead><tr><th>Name</th><th>Username</th><th>Role</th><th>${tab === "parents" ? "Children" : "Classes"}</th>${tab === "parents" ? "" : "<th>Can use</th>"}<th>Phone</th><th></th></tr></thead><tbody>
       ${list.map((u) => `<tr><td><strong>${esc(u.name)}</strong> ${u.active === false ? `<span class="badge red">Disabled</span>` : ""}</td><td>${esc(u.username)}</td><td><span class="badge ${u.role === "admin" ? "amber" : u.role === "parent" ? "" : "blue"}">${ROLE_LABEL[u.role]}</span></td>
@@ -35,6 +37,7 @@ export async function render(page, [tab = "staff"]) {
     ${tab === "staff" ? `<p class="muted small">To assign a teacher or assistant teacher to a grade, go to <a href="#/classes">Grades & WhatsApp</a> → Edit.</p>` : ""}</div>`;
 
   makeSortable(page.querySelector(".card table"));
+  wireExport(page, { title: tab === "parents" ? "Parent logins" : "Staff", rows: () => tableRows(page.querySelector(".card table")) });
   page.querySelectorAll("[data-t]").forEach((b) => b.onclick = () => { location.hash = `#/users/${b.dataset.t}`; });
   page.querySelector("#add").onclick = () => userForm({ role: tab === "parents" ? "parent" : "teacher" });
   page.querySelectorAll("[data-edit]").forEach((b) => b.onclick = () => userForm(users.find((u) => u.id === b.dataset.edit)));

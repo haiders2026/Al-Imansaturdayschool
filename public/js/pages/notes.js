@@ -1,4 +1,5 @@
 import { state, api, esc, fmtDate, studentName, studentById, className, classOptions, emptyState, modal, download, toCSV, inClass } from "../core.js";
+import { exportBar, wireExport, tableRows } from "../export.js";
 import { noteForm } from "./student.js";
 
 export async function render(page) {
@@ -7,7 +8,7 @@ export async function render(page) {
 
   page.innerHTML = `
     <div class="page-head"><div><h1>Teacher notes</h1><div class="muted">Every note teachers have written about students. Open a student to add more.</div></div>
-      <div class="btn-row"><button class="btn secondary" id="export">Export CSV</button><button class="btn" id="add">+ Add note</button></div></div>
+      <div class="btn-row">${exportBar()}<button class="btn" id="add">+ Add note</button></div></div>
     <div class="card">
       <div class="toolbar">
         <div class="field"><label>Class</label><select id="cls">${classOptions("", { includeAll: true })}</select></div>
@@ -32,10 +33,12 @@ export async function render(page) {
   page.querySelector("#cls").onchange = (e) => { cls = e.target.value; draw(); };
   page.querySelector("#cat").onchange = (e) => { cat = e.target.value; draw(); };
   page.querySelector("#fu").onchange = (e) => { followUp = e.target.checked; draw(); };
-  page.querySelector("#export").onclick = () => download("teacher-notes.csv", toCSV([
-    ["Date", "Student", "Class", "Category", "Note", "Author", "Shared with parents", "Follow up"],
-    ...filtered().map((n) => { const s = studentById(n.studentId); return [n.createdAt.slice(0, 10), studentName(s), className(s.classId), n.category, n.text, n.authorName, n.visibleToParent ? "yes" : "", n.followUp ? "yes" : ""]; }),
-  ]));
+  wireExport(page, {
+    title: () => `Teacher notes${cls ? ` — ${className(cls)}` : ""}`,
+    rows: () => [["Student", "Date", "Class", "Category", "Note", "Author", "Shared with parents", "Follow up"],
+      ...filtered().map((n) => { const s = studentById(n.studentId); return [studentName(s), n.createdAt.slice(0, 10), className(s.classId), n.category || "General", n.text, n.authorName, n.visibleToParent ? "yes" : "", n.followUp ? "yes" : ""]; })],
+    shareRows: () => [["Student", "Note", "By"], ...filtered().map((n) => [studentName(studentById(n.studentId)), n.text, n.authorName])],
+  });
   page.querySelector("#add").onclick = () => {
     const students = state.students.filter((s) => s.active !== false).sort((a, b) => studentName(a).localeCompare(studentName(b)));
     const { el, close } = modal({
